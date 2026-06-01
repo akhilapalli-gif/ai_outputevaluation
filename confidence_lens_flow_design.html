@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Confidence Lens — Flow-based Product Design</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Anthropic brand */
+  --dark: #141413;
+  --light: #faf9f5;
+  --mid-gray: #b0aea5;
+  --light-gray: #e8e6dc;
+  --orange: #d97757;
+  --blue: #6a9bcc;
+  --green: #788c5d;
+
+  /* Functional surfaces */
+  --bg: #f5f4ef;
+  --surface: #ffffff;
+  --surface-2: #f0eee7;
+  --border: #e3e1d8;
+  --border-strong: #d0cdc2;
+  --text: #141413;
+  --text-2: #57564f;
+  --text-3: #8a887f;
+
+  /* Lens marker semantics */
+  --verify: #c8821a;
+  --verify-bg: #faf0dc;
+  --verify-text: #6e4708;
+  --assume: #4a7fb0;
+  --assume-bg: #e7f0f8;
+  --assume-text: #1e4e78;
+  --missing: #8a887f;
+  --missing-bg: #efedE6;
+  --missing-text: #4a4943;
+  --danger: #b3503e;
+  --danger-bg: #fae9e5;
+  --confirm: #5f7548;
+  --confirm-bg: #ecf1e3;
+
+  --shadow-sm: 0 1px 2px rgba(20,20,19,0.06);
+  --shadow: 0 2px 8px rgba(20,20,19,0.08);
+  --shadow-lg: 0 8px 28px rgba(20,20,19,0.12);
+  --r-sm: 6px; --r: 10px; --r-lg: 14px; --r-xl: 20px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Inter', -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 { font-family: 'Poppins', sans-serif; font-weight: 600; letter-spacing: -0.01em; }
+
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+
+/* ===== Cover ===== */
+.cover { background: var(--dark); color: var(--light); padding: 72px 0 60px; }
+.cover .eyebrow {
+  font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--orange); font-weight: 600; margin-bottom: 16px;
+}
+.cover h1 { font-size: 44px; line-height: 1.05; margin-bottom: 16px; }
+.cover h1 .a { color: var(--orange); }
+.cover .lede { font-size: 17px; color: var(--mid-gray); max-width: 700px; line-height: 1.6; margin-bottom: 28px; }
+.cover-nav { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 36px; }
+.cover-nav a {
+  font-size: 12px; padding: 8px 14px; border-radius: 999px;
+  background: rgba(255,255,255,0.06); color: var(--light);
+  text-decoration: none; border: 1px solid rgba(255,255,255,0.12);
+  font-family: 'JetBrains Mono', monospace;
+}
+.cover-nav a:hover { background: var(--orange); border-color: var(--orange); }
+
+/* ===== Stage ===== */
+.stage { padding: 72px 0 56px; border-bottom: 1px solid var(--border); }
+.stage:nth-of-type(even) { background: var(--surface); }
+
+.stage-head { margin-bottom: 36px; max-width: 760px; }
+.stage-tag {
+  font-family: 'JetBrains Mono', monospace; font-size: 12px;
+  color: var(--orange); font-weight: 600; margin-bottom: 10px;
+  letter-spacing: 0.04em;
+}
+.stage-title { font-size: 32px; line-height: 1.15; margin-bottom: 12px; }
+.stage-intro { font-size: 16px; color: var(--text-2); }
+
+/* Flow anchor — shows where in the userflow this stage sits */
+.flow-anchor {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 18px; background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: var(--r);
+  margin-bottom: 36px; flex-wrap: wrap;
+}
+.flow-pip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--text-3);
+  font-family: 'JetBrains Mono', monospace;
+}
+.flow-pip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mid-gray); }
+.flow-pip.active .dot { background: var(--orange); width: 10px; height: 10px; }
+.flow-pip.active { color: var(--text); font-weight: 600; }
+.flow-arrow { color: var(--text-3); font-size: 11px; }
+
+/* Step row: screen + annotation */
+.step {
+  display: grid; grid-template-columns: 1fr 380px; gap: 36px;
+  margin-bottom: 56px;
+}
+.step:last-child { margin-bottom: 0; }
+.step.reverse { grid-template-columns: 380px 1fr; }
+
+.step-screen { }
+
+.step-info { padding-top: 8px; }
+.step-num {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: 'JetBrains Mono', monospace; font-size: 12px;
+  color: var(--orange); font-weight: 600; margin-bottom: 8px;
+}
+.step-num .step-circle {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--dark); color: var(--light);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px;
+}
+.step-h { font-family: 'Poppins', sans-serif; font-size: 21px; font-weight: 600; margin-bottom: 10px; line-height: 1.25; }
+.step-desc { font-size: 14px; color: var(--text-2); margin-bottom: 16px; }
+.step-why {
+  padding: 12px 14px; background: var(--assume-bg); border-radius: var(--r);
+  font-size: 13px; color: var(--assume-text); line-height: 1.55;
+}
+.step-why strong { font-family: 'Poppins', sans-serif; font-weight: 600; }
+
+.step-meta {
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+  display: flex; gap: 18px; flex-wrap: wrap;
+}
+.step-meta-item { font-size: 11px; }
+.step-meta-k { color: var(--text-3); font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px; }
+.step-meta-v { color: var(--text); font-weight: 500; }
+
+/* Device frame */
+.device {
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-lg);
+  box-shadow: var(--shadow); overflow: hidden;
+}
+.device-bar {
+  display: flex; align-items: center; gap: 7px; padding: 11px 16px;
+  background: var(--surface-2); border-bottom: 1px solid var(--border);
+}
+.bdot { width: 10px; height: 10px; border-radius: 50%; }
+.bdot.r { background: #e26d5c; } .bdot.y { background: #e6b24a; } .bdot.g { background: #7fa968; }
+.device-t { font-size: 11px; color: var(--text-3); margin-left: 6px; font-family: 'JetBrains Mono', monospace; }
+.device-body { padding: 22px 24px; }
+
+/* Chat primitives */
+.bub-u { display: flex; gap: 12px; margin-bottom: 16px; }
+.bub-c { display: flex; gap: 12px; }
+.av { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: white; }
+.av.u { background: var(--blue); }
+.av.c { background: var(--orange); }
+.who { font-weight: 600; font-size: 12.5px; margin-bottom: 3px; font-family: 'Poppins', sans-serif; }
+.utext { font-size: 14px; line-height: 1.55; }
+
+/* Composer */
+.composer {
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-lg);
+  padding: 12px 14px; box-shadow: var(--shadow-sm);
+}
+.composer-input {
+  font-size: 14px; color: var(--text); line-height: 1.5;
+  min-height: 50px;
+}
+.composer-input.placeholder { color: var(--text-3); }
+.composer-footer {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 10px;
+}
+.composer-hint { font-size: 11px; color: var(--text-3); }
+.composer-send {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--dark); color: var(--light);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+}
+
+/* Stakes pill row */
+.stakes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 12px; padding: 9px 13px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r); }
+.stakes-lbl { font-size: 11px; color: var(--text-3); font-family: 'JetBrains Mono', monospace; }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+.pill.high { background: var(--verify-bg); color: var(--verify-text); border: 1px solid var(--verify); }
+.pill.med { background: var(--assume-bg); color: var(--assume-text); border: 1px solid var(--assume); }
+.pill.low { background: var(--missing-bg); color: var(--missing-text); border: 1px solid var(--missing); }
+.pill.dom { background: var(--assume-bg); color: var(--assume-text); border: 1px solid var(--assume); }
+.pill-edit { font-size: 11px; color: var(--text-3); text-decoration: underline; text-underline-offset: 2px; margin-left: auto; cursor: pointer; }
+
+/* Stakes selector popover */
+.stake-pop {
+  background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: var(--r); padding: 6px; box-shadow: var(--shadow-lg);
+  width: 220px;
+}
+.stake-opt {
+  padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer;
+  font-size: 13px; display: flex; align-items: center; gap: 9px;
+}
+.stake-opt:hover { background: var(--surface-2); }
+.stake-opt.sel { background: var(--verify-bg); }
+.stake-opt-dot { width: 9px; height: 9px; border-radius: 50%; }
+.stake-opt-dot.high { background: var(--verify); }
+.stake-opt-dot.med { background: var(--assume); }
+.stake-opt-dot.low { background: var(--missing); }
+.stake-opt-desc { font-size: 11px; color: var(--text-3); margin-left: auto; }
+
+/* Polish banner */
+.polish { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; background: var(--verify-bg); border: 1px solid var(--verify); border-radius: var(--r); font-size: 13px; color: var(--verify-text); margin-bottom: 12px; }
+.polish .ico { font-weight: 700; flex-shrink: 0; }
+.polish strong { font-weight: 600; }
+.polish .x { margin-left: auto; opacity: 0.55; cursor: pointer; flex-shrink: 0; }
+
+/* Response + code */
+.rtext { font-size: 13.5px; margin-bottom: 8px; line-height: 1.6; }
+.code { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 11px 13px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.7; margin: 6px 0; overflow-x: auto; }
+.kw { color: #9a4a68; } .str { color: #5f7548; } .cm { color: var(--text-3); }
+.flag-line { border-left: 2px solid var(--verify); padding-left: 7px; margin-left: -2px; background: linear-gradient(90deg, rgba(200,130,26,0.07), transparent); }
+.flag-line.a { border-left-color: var(--assume); background: linear-gradient(90deg, rgba(74,127,176,0.07), transparent); }
+.mk { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.mk.verify { background: var(--verify); }
+.mk.assume { background: var(--assume); }
+.mk.missing { background: var(--missing); }
+.mk.hovered { box-shadow: 0 0 0 4px rgba(200,130,26,0.3); }
+
+/* Lens panel */
+.lens { border: 1px solid var(--border); border-radius: var(--r-lg); margin-top: 12px; box-shadow: var(--shadow-sm); overflow: hidden; background: var(--surface); }
+.lens-h { display: flex; align-items: center; gap: 9px; padding: 11px 16px; border-bottom: 1px solid var(--border); }
+.lens-h.collapsed { border-bottom: none; }
+.lens-ico { width: 20px; height: 20px; border-radius: var(--r-sm); background: var(--orange); display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; }
+.lens-t { font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 12.5px; }
+.lens-sum { font-size: 11.5px; color: var(--text-3); }
+.lens-caret { margin-left: auto; color: var(--text-3); font-size: 11px; }
+.lens-b { padding: 4px 16px 13px; }
+.lsec { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.lsec:last-child { border: none; }
+.lsec-h { display: flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 600; margin-bottom: 7px; }
+.lsec-h.verify { color: var(--verify-text); }
+.lsec-h.assume { color: var(--assume-text); }
+.lsec-h.missing { color: var(--missing-text); }
+.cnt { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 5px; font-size: 10px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); }
+.item { padding: 10px 12px; margin-left: 13px; margin-bottom: 6px; background: var(--surface-2); border-radius: var(--r-sm); }
+.item.hovered { background: var(--verify-bg); border-left: 2px solid var(--verify); padding-left: 10px; }
+.item-tx { font-size: 12.5px; line-height: 1.5; }
+.item-tx code, .item-why code { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; background: var(--surface); padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border); }
+.item-why { margin-top: 8px; padding: 9px 11px; background: rgba(74,127,176,0.07); border-left: 2px solid var(--assume); border-radius: 0 var(--r-sm) var(--r-sm) 0; font-size: 12px; color: var(--text-2); line-height: 1.5; }
+.item-why strong { color: var(--assume-text); }
+.item-act { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
+.btn-s { font-size: 11px; padding: 5px 10px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--surface); cursor: pointer; font-family: inherit; font-weight: 500; color: var(--text-2); }
+.btn-s.pri { background: var(--dark); color: var(--light); border-color: var(--dark); }
+
+/* Verify result */
+.vres { margin-top: 8px; padding: 9px 11px; border-radius: var(--r-sm); font-size: 12px; display: flex; gap: 7px; align-items: flex-start; line-height: 1.5; }
+.vres.bad { background: var(--danger-bg); color: var(--danger); }
+.vres.good { background: var(--confirm-bg); color: var(--confirm); }
+.vres .vi { font-weight: 700; flex-shrink: 0; font-size: 14px; line-height: 1; padding-top: 1px; }
+
+/* Copy bar */
+.copybar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.copybtn { font-size: 13px; padding: 8px 16px; border-radius: var(--r); background: var(--dark); color: var(--light); border: none; font-weight: 500; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.copybtn.green { background: var(--green); }
+.copymeta { font-size: 11.5px; color: var(--text-3); }
+
+/* Commit intercept */
+.commit { margin-top: 12px; padding: 14px; border: 1px solid var(--verify); border-left: 3px solid var(--verify); border-radius: var(--r); box-shadow: var(--shadow); background: var(--surface); }
+.commit-t { font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 13px; color: var(--verify-text); display: flex; gap: 7px; align-items: center; margin-bottom: 7px; }
+.commit-b { font-size: 13px; color: var(--text-2); margin-bottom: 11px; line-height: 1.55; }
+.commit-a { display: flex; gap: 8px; }
+.cbtn { font-size: 12px; padding: 7px 14px; border-radius: var(--r-sm); cursor: pointer; font-family: inherit; font-weight: 500; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); }
+.cbtn.pri { background: var(--dark); color: var(--light); border-color: var(--dark); }
+
+/* Toast (calibration follow-up) */
+.toast {
+  background: var(--dark); color: var(--light);
+  padding: 14px 16px; border-radius: var(--r-lg);
+  display: flex; gap: 12px; align-items: flex-start;
+  box-shadow: var(--shadow-lg); max-width: 380px;
+}
+.toast-ico {
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--orange); color: white;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 13px; flex-shrink: 0;
+}
+.toast-body { font-size: 13px; line-height: 1.5; }
+.toast-body strong { color: var(--orange); display: block; font-family: 'Poppins', sans-serif; font-size: 12px; margin-bottom: 3px; font-weight: 600; }
+.toast-a { display: flex; gap: 8px; margin-top: 10px; }
+.toast-a .tb { font-size: 11px; padding: 5px 10px; border-radius: var(--r-sm); background: rgba(255,255,255,0.1); color: var(--light); border: none; cursor: pointer; font-family: inherit; }
+.toast-a .tb.pri { background: var(--orange); }
+
+/* Decision tree summary at the end */
+.summary { padding: 56px 0 80px; background: var(--dark); color: var(--light); }
+.summary h2 { color: var(--light); margin-bottom: 14px; font-size: 28px; }
+.summary p { color: var(--mid-gray); max-width: 720px; margin-bottom: 32px; font-size: 15px; }
+
+.outcomes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.outcome {
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: var(--r-lg); padding: 22px;
+}
+.outcome.good { border-color: var(--green); }
+.outcome.fail { border-color: var(--danger); }
+.outcome-tag {
+  font-family: 'JetBrains Mono', monospace; font-size: 11px;
+  letter-spacing: 0.06em; margin-bottom: 12px; font-weight: 600;
+}
+.outcome.good .outcome-tag { color: var(--green); }
+.outcome.fail .outcome-tag { color: var(--danger); }
+.outcome.mid .outcome-tag { color: var(--orange); }
+.outcome h3 { color: var(--light); font-size: 17px; margin-bottom: 8px; }
+.outcome p { font-size: 13px; color: var(--mid-gray); line-height: 1.55; }
+.outcome-when { font-size: 11px; color: var(--mid-gray); margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); font-family: 'JetBrains Mono', monospace; }
+
+@media (max-width: 900px) {
+  .step, .step.reverse { grid-template-columns: 1fr; gap: 24px; }
+  .outcomes { grid-template-columns: 1fr; }
+  .cover h1 { font-size: 32px; }
+  .stage-title { font-size: 24px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== COVER ===== -->
+<div class="cover">
+  <div class="wrap">
+    <div class="eyebrow">Claude · Growth · Flow-based product design</div>
+    <h1>Confidence&nbsp;<span class="a">Lens</span></h1>
+    <p class="lede">The product, walked stage by stage. Every screen the user sees, in the order they see it — tied to the userflow they're moving through.</p>
+    <div class="cover-nav">
+      <a href="#s1">01 Intent</a>
+      <a href="#s2">02 Prompt</a>
+      <a href="#s3">03 Receive</a>
+      <a href="#s4">04 Evaluate</a>
+      <a href="#s5">05 Commit</a>
+      <a href="#summary">↓ Outcomes</a>
+    </div>
+  </div>
+</div>
+
+<!-- ===== STAGE 1: INTENT ===== -->
+<section class="stage" id="s1">
+  <div class="wrap">
+    <div class="stage-head">
+      <div class="stage-tag">STAGE 01 / 05</div>
+      <h2 class="stage-title">Intent — user starts with a real-work task</h2>
+      <p class="stage-intro">The journey begins before the user even opens Claude. They have a client deck due, code to ship, a report to send. 84% of this segment will paste whatever Claude returns straight into that real work.</p>
+    </div>
+
+    <div class="flow-anchor">
+      <span class="flow-pip active"><span class="dot"></span>01 Intent</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>02 Prompt</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>03 Receive</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>04 Evaluate</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>05 Commit</span>
+    </div>
+
+    <div class="step">
+      <div class="step-screen">
+        <div class="device">
+          <div class="device-bar"><span class="bdot r"></span><span class="bdot y"></span><span class="bdot g"></span><span class="device-t">claude.ai — new chat</span></div>
+          <div class="device-body" style="min-height: 240px;">
+            <div style="text-align: center; padding: 40px 20px; color: var(--text-3);">
+              <div style="font-family: 'Poppins', sans-serif; font-size: 22px; color: var(--text); margin-bottom: 8px;">Good afternoon, Kashyap</div>
+              <div style="font-size: 13px;">What are we working on today?</div>
+              <div style="margin-top: 28px;">
+                <div class="composer" style="max-width: 480px; margin: 0 auto;">
+                  <div class="composer-input placeholder">Reply to Claude…</div>
+                  <div class="composer-footer">
+                    <span class="composer-hint">Confidence Lens is on · ⌘⇧L to toggle</span>
+                    <span class="composer-send">↑</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="step-info">
+        <div class="step-num"><span class="step-circle">01</span> Empty state</div>
+        <div class="step-h">Lens is present from the first frame, not hidden in settings</div>
+        <div class="step-desc">The composer hint at the bottom — "Confidence Lens is on · ⌘⇧L to toggle" — is the only visible indicator on the empty state. No splash, no dialog, no onboarding tour required. The product is doing work before the first word is typed.</div>
+        <div class="step-why"><strong>Why it matters · </strong>Only 5% of this segment finds friction "too much," and 79% will verify when prompted. The starting posture is presence, not concealment.</div>
+        <div class="step-meta">
+          <div class="step-meta-item"><div class="step-meta-k">Surface</div><div class="step-meta-v">Composer footer</div></div>
+          <div class="step-meta-item"><div class="step-meta-k">Visibility</div><div class="step-meta-v">Always-on indicator</div></div>
+          <div class="step-meta-item"><div class="step-meta-k">Escape</div><div class="step-meta-v">⌘⇧L toggle</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== STAGE 2: PROMPT ===== -->
+<section class="stage" id="s2">
+  <div class="wrap">
+    <div class="stage-head">
+      <div class="stage-tag">STAGE 02 / 05</div>
+      <h2 class="stage-title">Prompt — Lens infers stakes before generating</h2>
+      <p class="stage-intro">Once the user submits a prompt, Lens classifies it (low / medium / high) before the first token streams. The classifier will sometimes be wrong, so the UI shows the inference as a correctable pill — not a verdict.</p>
+    </div>
+
+    <div class="flow-anchor">
+      <span class="flow-pip"><span class="dot"></span>01 Intent</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip active"><span class="dot"></span>02 Prompt</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>03 Receive</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>04 Evaluate</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>05 Commit</span>
+    </div>
+
+    <div class="step">
+      <div class="step-screen">
+        <div class="device">
+          <div class="device-bar"><span class="bdot r"></span><span class="bdot y"></span><span class="bdot g"></span><span class="device-t">Prompt submitted · stakes inferred</span></div>
+          <div class="device-body">
+            <div class="bub-u">
+              <div class="av u">K</div>
+              <div><div class="who">You</div><div class="utext">Build a FastAPI backend with CORS and a React component that fetches from it. For a client demo Monday.</div></div>
+            </div>
+            <div class="bub-c">
+              <div class="av c">C</div>
+              <div style="flex: 1; min-width: 0;">
+                <div class="who">Claude</div>
+                <div class="stakes">
+                  <span class="stakes-lbl">DETECTED</span>
+                  <span class="pill high">⚠ High stakes</span>
+                  <span class="pill dom">{ } Code · Production</span>
+                  <span class="pill-edit">Change ⌄</span>
+                </div>
+                <div style="font-size: 12.5px; color: var(--text-3); padding: 8px 4px; font-style: italic;">Generating response…</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="step-info">
+        <div class="step-num"><span class="step-circle">02</span> Stakes pill appears</div>
+        <div class="step-h">The inference is shown back to the user before the response loads</div>
+        <div class="step-desc">"Client demo" + production code patterns triggers the High classification. The pill says exactly what Lens thinks — domain and intensity — and offers a Change link from the first frame.</div>
+        <div class="step-why"><strong>Why it matters · </strong>The classifier is the most load-bearing model in the system and will be wrong sometimes. Making correction a one-tap action protects the user from being told what their stakes are.</div>
+        <div class="step-meta">
+          <div class="step-meta-item"><div class="step-meta-k">Latency</div><div class="step-meta-v">~50ms classification</div></div>
+          <div class="step-meta-item"><div class="step-meta-k">Override</div><div class="step-meta-v">Always one tap</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step reverse">
+      <div class="step-info">
+        <div class="step-num"><span class="step-circle">03</span> User overrides</div>
+        <div class="step-h">Tap the pill to raise or lower stakes — Lens recalibrates</div>
+        <div class="step-desc">The popover offers the three intensity levels with a hint about what each unlocks. The user is the authority; Lens is the assistant. Changing the stakes does not regenerate the response — it just changes which flags are surfaced.</div>
+        <div class="step-why"><strong>Why it matters · </strong>If the classifier mis-classifies a casual prompt as high-stakes, the user must be able to silence Lens in one move. Stakes are the user's mental model — Lens just shows its current guess.</div>
+        <div class="step-meta">
+          <div class="step-meta-item"><div class="step-meta-k">Feedback</div><div class="step-meta-v">Logged as training signal</div></div>
+          <div class="step-meta-item"><div class="step-meta-k">Persistence</div><div class="step-meta-v">Per-response, not global</div></div>
+        </div>
+      </div>
+      <div class="step-screen">
+        <div class="device">
+          <div class="device-bar"><span class="bdot r"></span><span class="bdot y"></span><span class="bdot g"></span><span class="device-t">Stakes selector popover</span></div>
+          <div class="device-body" style="display: flex; justify-content: center; padding: 40px 24px;">
+            <div class="stake-pop">
+              <div class="stake-opt sel">
+                <span class="stake-opt-dot high"></span>
+                <span>High stakes</span>
+                <span class="stake-opt-desc">3 markers max</span>
+              </div>
+              <div class="stake-opt">
+                <span class="stake-opt-dot med"></span>
+                <span>Medium</span>
+                <span class="stake-opt-desc">1–2 markers</span>
+              </div>
+              <div class="stake-opt">
+                <span class="stake-opt-dot low"></span>
+                <span>Low</span>
+                <span class="stake-opt-desc">No markers</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== STAGE 3: RECEIVE ===== -->
+<section class="stage" id="s3">
+  <div class="wrap">
+    <div class="stage-head">
+      <div class="stage-tag">STAGE 03 / 05</div>
+      <h2 class="stage-title">Receive — response arrives with Lens calibrated to stakes</h2>
+      <p class="stage-intro">High-stakes responses arrive with the polish banner already visible and the Lens panel auto-expanded. This is the segment's most important moment — when polished output starts to do its work on perception, and Lens has to name the bias before the user is captured by it.</p>
+    </div>
+
+    <div class="flow-anchor">
+      <span class="flow-pip"><span class="dot"></span>01 Intent</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>02 Prompt</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip active"><span class="dot"></span>03 Receive</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>04 Evaluate</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>05 Commit</span>
+    </div>
+
+    <div class="step">
+      <div class="step-screen">
+        <div class="device">
+          <div class="device-bar"><span class="bdot r"></span><span class="bdot y"></span><span class="bdot g"></span><span class="device-t">Response with polish banner</span></div>
+          <div class="device-body">
+            <div class="bub-c">
+              <div class="av c">C</div>
+              <div style="flex: 1; min-width: 0;">
+                <div class="who">Claude</div>
+                <div class="stakes">
+                  <span class="stakes-lbl">DETECTED</span>
+                  <span class="pill high">⚠ High stakes</span>
+                  <span class="pill dom">{ } Code · Production</span>
+                  <span class="pill-edit">Change ⌄</span>
+                </div>
+                <div class="polish">
+                  <span class="ico">⚠</span>
+                  <span><strong>This looks more certain than it is.</strong> The code is clean and complete-looking, but 2 claims below carry real risk in production. Polish ≠ correctness.</span>
+                  <span class="x">✕</span>
+                </div>
+                <div class="rtext">Here's a FastAPI backend with CORS configured, plus a React component to consume it:</div>
+                <div class="code">
+<span class="kw">from</span> fastapi <span class="kw">import</span> FastAPI<br>
+app = FastAPI()<br>
+<span class="flag-line"><span class="mk verify"></span>app.add_middleware(CORSMiddleware, allow_origins=[<span class="str">"*"</span>])</span><br>
+<span class="flag-line a"><span class="mk assume"></span><span class="cm"># Sync endpoint — assumes FastAPI ≥ 0.110</span></span><br>
+<span class="kw">@app</span>.get(<span class="str">"/items"</span>)<br>
+<span class="kw">def</span> get_items(): <span class="kw">return</span> [<span class="str">"sample"</span>]
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="step-info">
+        <div class="step-num"><span class="step-circle">04</span> Polish banner fires first</div>
+        <div class="step-h">Before any code is read, Lens names the polish bias</div>
+        <div class="step-desc">The amber banner sits above the response, not inside it. It does the one thing no other AI product is willing to do: contradict its own confident output. "Looks more certain than it is" is the single sentence that breaks the 42% polish bias on this segment.</div>
+        <div class="step-why"><strong>Why it matters · </strong>Prashanth's "very confident numbers, put it directly into the deck" failure happens because polish reads as accuracy. The banner intercepts perception, not just claims.</div>
+        <div class="step-meta">
+          <div class="step-meta-item"><div class="step-meta-k">Trigger</div><div class="step-meta-v">High stakes only</div></div>
+          <div class="step-meta-item"><div class="step-meta-k">Dismissible</div><div class="step-meta-v">Yes — per response</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== STAGE 4: EVALUATE ===== -->
+<section class="stage" id="s4">
+  <div class="wrap">
+    <div class="stage-head">
+      <div class="stage-tag">STAGE 04 / 05</div>
+      <h2 class="stage-title">Evaluate — user inspects claims, verifies in-context</h2>
+      <p class="stage-intro">The Lens panel sits below the response. The user hovers a marker, expands a claim, asks why it was flagged, or asks Lens to verify it. The signal is the verdict itself — no citation links to chase, no source to lose them to.</p>
+    </div>
+
+    <div class="flow-anchor">
+      <span class="flow-pip"><span class="dot"></span>01 Intent</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>02 Prompt</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>03 Receive</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip active"><span class="dot"></span>04 Evaluate</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>05 Commit</span>
+    </div>
+
+    <div class="step">
+      <div class="step-screen">
+        <div class="device">
+          <div class="device-bar"><span class="bdot r"></span><span class="bdot y"></span><span class="bdot g"></span><span class="device-t">Lens panel — claim expanded with reasoning</span></div>
+          <div class="device-body">
+            <div class="lens" style="margin-top: 0;">
+              <div class="lens-h">
+                <span class="lens-ico">◉</span>
+                <span class="lens-t">Confidence Lens</span>
+                <span class="lens-sum">· 2 worth verifying · 1 assumption · 1 missing</span>
+              </div>
+              <div class="lens-b">
+                <div class="lsec">
+                  <div class="lsec-h verify"><span class="mk verify"></span> Worth verifying <span class="cnt">2</span></div>
+                  <div class="item hovered">
+                    <div class="item-tx"><code>allow_origins=["*"]</code> opens CORS to every origin. Fine for local dev — risky for a client-facing demo.</div>
+                    <div class="item-why"><strong>Why I flagged this · </strong>Wildcard CORS is high-impact (security) and your prompt said "client demo" — that's a stakes signal. I sampled 3 versions of this line; 2 used explicit allowlists.</div>
+                    <div class="item-act">
+                      <span class="btn-s pri">Fix this</span>
+                      <span class="btn-s">Verify for me</span>
+                      <span class="btn-s">Hide why ▴</span>
+                    </div>
+                  </div>
+                  <div class="item">
+                    <div class="item-tx"><code>useEffect</code> deps array is empty but references <code>userId</code> — likely a stale closure.</div>
+                  </div>
+                </div>
+                <div class="lsec">
+                  <div class="lsec-h assume"><span class="mk assume"></span> Assumptions I made <span class="cnt">1</span></div>
+                  <div class="item"><div class="item-tx">Assumed <strong>FastAPI ≥ 0.110</strong> and <strong>React 18</strong>.</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="step-info">
+        <div class="step-num"><span class="step-circle">05</span> Expand & ask why</div>
+        <div class="step-h">Every flag has its reasoning one tap away — never opaque</div>
+        <div class="step-desc">Clicking a flag expands it inline with the "Why I flagged this" trace. The user sees what Claude actually considered — multiple sampled phrasings, the specific stakes signal, the rationale. No hidden scoring, no mysterious confidence number.</div>
+        <div class="step-why"><strong>Why it matters · </strong>The brief explicitly forbids opaque trust scores. Showing reasoning isn't a power feature — it's how the product earns the right to flag anything at all.</div>
+        <div class="step-meta">
+          <div class="step-meta-item"><div class="step-meta-k">Hover</div><div class="step-meta-v">Inline dot ↔ panel item bound</div></div>
+          <div class="step-meta-item"><div class="step-meta-k">Expand</div><div class="step-meta-v">One claim at a time</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step reverse">
+      <div class="step-info">
+        <div class="step-num"><span class="step-circle">06</span> Verify for me</div>
+        <div class="step-h">The verdict is inline — no link to chase, no 404 to hit</div>
+        <div class="step-desc">When the user taps "Verify for me," Lens re-checks the specific claim and returns the answer inline. Red for a real discrepancy (with the specific finding), green for confirmed. The segment that stopped clicking citations finally has verification they'll engage with.</div>
+        <div class="step-why"><strong>Why it matters · </strong>Citations are broken for this segment — 404s, shallow clicks. The verdict <em>is</em> the signal. They never leave the response.</div>
+        <div class="step-meta">
+          <div class="step-meta-item"><div class="step-meta-k">Latency</div><div class="step-meta-v">~2-3s with sources</div></div>
+          <div class="step-meta-item"><div class="step-meta-k">Outcomes</div><div class="step-meta-v">Confirmed / Discrepancy / Inconclusive</div></div>
+        </div>
+      </div>
+      <div class="step-screen">
+        <div class="device">
+          <div class="device-bar"><span class="bdot r"></span><span class="bdot y"></span><span class="bdot g"></span><span class="device-t">In-context verify results</span></div>
+          <div class="device-body">
+            <div class="lens" style="margin-top: 0;">
+              <div class="lens-b" style="padding-top: 14px;">
+                <div class="item" style="margin-left: 0; margin-bottom: 10px;">
+                  <div class="item-tx"><code>allow_origins=["*"]</code> opens CORS to every origin.</div>
+                  <div class="item-act"><span class="btn-s pri">Fix this</span><span class="btn-s">Why this?</span><span class="btn-s">Verify for me</span></div>
+                  <div class="vres bad"><span class="vi">✕</span><span>Checked against FastAPI security docs: wildcard origins are explicitly discouraged for any internet-facing deployment. This is a real issue, not a false alarm.</span></div>
+                </div>
+                <div class="item" style="margin-left: 0;">
+                  <div class="item-tx"><code>useEffect</code> stale closure on <code>userId</code>.</div>
+                  <div class="item-act"><span class="btn-s pri">Fix this</span><span class="btn-s">Why this?</span><span class="btn-s">Verify for me</span></div>
+                  <div class="vres good"><span class="vi">✓</span><span>Ran the component in a sandbox: confirmed it does not refetch when userId changes. Adding userId to the deps array fixes it.</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== STAGE 5: COMMIT ===== -->
+<section class="stage" id="s5">
+  <div class="wrap">
+    <div class="stage-head">
+      <div class="stage-tag">STAGE 05 / 05</div>
+      <h2 class="stage-title">Commit — the moment that defines the product</h2>
+      <p class="stage-intro">84% of this segment will paste straight into real work. If Lens doesn't intervene here, it doesn't matter what happened upstream. The commit-moment intercept is a soft checkpoint — never a hard block — that sits between the response and the clipboard.</p>
+    </div>
+
+    <div class="flow-anchor">
+      <span class="flow-pip"><span class="dot"></span>01 Intent</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>02 Prompt</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>03 Receive</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip"><span class="dot"></span>04 Evaluate</span>
+      <span class="flow-arrow">→</span>
+      <span class="flow-pip active"><span class="dot"></span>05 Commit</span>
+    </div>
+
+    <div class="step">
+      <div class="step-screen">
+        <div class="device">
+          <div class="device-bar"><span class="bdot r"></span><span class="bdot y"></span><span class="bdot g"></span><span class="device-t">Commit intercept fires</span></div>
+          <div class="device-body">
+            <div class="copybar" style="margin-top: 0; padding-top: 0; border-top: none;">
+              <button class="copybtn">⧉ Copy code</button>
+              <span class="copymeta">84% paste straight into real work — Lens checks before you do</span>
+            </div>
+            <div class="commit">
+              <div class="commit-t"><span>⚠</span> Before you paste this into your client demo</div>
+              <div class="commit-b">2 verify-worthy claims are still unaddressed — wildcard CORS and the useEffect stale closure. Both will surface in a production review.</div>
+              <div class="commit-a">
+                <span class="cbtn pri">Review the 2 claims</span>
+                <span class="cbtn">Copy anyway</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="step-info">
+        <div class="step-num"><span class="step-circle">07</span> The intercept</div>
+        <div class="step-h">One line, two choices, always dismissible</div>
+        <div class="step-desc">If unaddressed flags exist at copy time, the intercept fires. The framing names the user's actual destination ("your client demo"), the specific issues ("wildcard CORS and the useEffect stale closure"), and offers one path forward and one escape. "Copy anyway" is logged but never punished.</div>
+        <div class="step-why"><strong>Why it matters · </strong>This is the only intervention positioned where the segment's failure actually occurs. Everything upstream is preparation; this is where Lens earns its place in the product.</div>
+        <div class="step-meta">
+          <div class="step-meta-item"><div class="step-meta-k">Block</div><div class="step-meta-v">Never — soft only</div></div>
+          <div class="step-meta-item"><div class="step-meta-k">Outcome</div><div class="step-meta-v">Logged as calibration signal</div></div>
+          <div class="step-meta-item"><div class="step-meta-k">Threshold</div><div class="step-meta-v">≥1 unaddressed verify-worthy</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step reverse">
+      <div class="step-info">
+        <div class="step-num"><span class="step-circle">08</span> Clean commit</div>
+        <div class="step-h">When all flags are addressed, copy goes through quietly</div>
+        <div class="step-desc">A user who fixed both verify-worthy claims gets a clean copy with a quiet green confirmation. No intercept, no friction, no warning. The calibrated path is rewarded with the fastest experience.</div>
+        <div class="step-why"><strong>Why it matters · </strong>The intercept must feel earned, not arbitrary. Users who do the work see the friction disappear — that's the behavior change loop.</div>
+        <div class="step-meta">
+          <div class="step-meta-item"><div class="step-meta-k">State</div><div class="step-meta-v">No unaddressed flags</div></div>
+          <div class="step-meta-item"><div class="step-meta-k">Feedback</div><div class="step-meta-v">Subtle green confirmation</div></div>
+        </div>
+      </div>
+      <div class="step-screen">
+        <div class="device">
+          <div class="device-bar"><span class="bdot r"></span><span class="bdot y"></span><span class="bdot g"></span><span class="device-t">Clean copy — flags addressed</span></div>
+          <div class="device-body" style="padding: 40px 24px;">
+            <div class="copybar" style="margin-top: 0; padding-top: 0; border-top: none; justify-content: center;">
+              <button class="copybtn green">✓ Copied — all flags addressed</button>
+            </div>
+            <div style="text-align: center; margin-top: 18px; font-size: 12px; color: var(--text-3);">Ship with calibrated confidence.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-screen">
+        <div class="device">
+          <div class="device-bar"><span class="bdot r"></span><span class="bdot y"></span><span class="bdot g"></span><span class="device-t">Next session — calibration follow-up</span></div>
+          <div class="device-body" style="padding: 40px 24px; display: flex; justify-content: center;">
+            <div class="toast">
+              <div class="toast-ico">◉</div>
+              <div class="toast-body">
+                <strong>Confidence Lens</strong>
+                Last week you shipped <strong style="display: inline; color: var(--light); margin: 0;">3 responses</strong> with verify-worthy flags unaddressed. Want a 20-second recap of what they were?
+                <div class="toast-a">
+                  <button class="tb pri">Show me</button>
+                  <button class="tb">Not now</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="step-info">
+        <div class="step-num"><span class="step-circle">09</span> The calibration-lag closer</div>
+        <div class="step-h">The loop that interrupts "same pattern next session"</div>
+        <div class="step-desc">When a user has repeatedly chosen "Copy anyway," Lens occasionally surfaces a recap — what they shipped, what was flagged, what (if anything) turned out to matter. This is the only mechanism that addresses the segment's deepest problem: the lesson registers but doesn't change behavior.</div>
+        <div class="step-why"><strong>Why it matters · </strong>The segment's calibration lag is real — trust is rising while accuracy isn't. Without this loop, the product fails on its own terms even when every other screen works perfectly.</div>
+        <div class="step-meta">
+          <div class="step-meta-item"><div class="step-meta-k">Trigger</div><div class="step-meta-v">≥3 overrides in 7 days</div></div>
+          <div class="step-meta-item"><div class="step-meta-k">Frequency cap</div><div class="step-meta-v">≤1 per week</div></div>
+          <div class="step-meta-item"><div class="step-meta-k">Dismissible</div><div class="step-meta-v">Yes — opt-out per surface</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SUMMARY: OUTCOMES ===== -->
+<section class="summary" id="summary">
+  <div class="wrap">
+    <div class="stage-tag" style="color: var(--orange);">END STATE</div>
+    <h2>Three outcomes the product produces</h2>
+    <p>Every journey through the userflow ends at one of these. The relative volume of each is the product's real scorecard — not impressions, not engagement.</p>
+
+    <div class="outcomes">
+      <div class="outcome good">
+        <div class="outcome-tag">★ TARGET OUTCOME</div>
+        <h3>Clean commit</h3>
+        <p>All verify-worthy claims were addressed before copy. The user shipped with calibrated confidence — and the friction disappeared because it was earned.</p>
+        <div class="outcome-when">Best case · maps to the green "Clean commit ✓" node in the userflow</div>
+      </div>
+
+      <div class="outcome mid">
+        <div class="outcome-tag">◉ INTERCEPT WIN</div>
+        <h3>Caught at the intercept</h3>
+        <p>The user was about to ship with open flags. The intercept fired, they reviewed, they fixed. The segment's biggest failure mode — Stage 3 "submit and discover the error later" — was averted right before the commit.</p>
+        <div class="outcome-when">The product's signature outcome · proves the intercept earns its place</div>
+      </div>
+
+      <div class="outcome fail">
+        <div class="outcome-tag">✕ OVERRIDE COMMIT</div>
+        <h3>Shipped with flags open</h3>
+        <p>The user chose to copy anyway. Logged as a calibration signal — not punished, but counted. If they do this enough, the calibration-lag follow-up surfaces next session to interrupt the pattern.</p>
+        <div class="outcome-when">Acceptable in isolation · concerning as a pattern</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

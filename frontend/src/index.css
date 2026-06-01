@@ -1,0 +1,36 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+@layer base {
+  :root {
+    --bg-main: #ffffff;
+    --bg-sidebar: #f8f9fa;
+    --bg-surface: #ffffff;
+    --text-primary: #1e1e1e;
+    --text-secondary: #4b5563;
+    --border-color: #e5e7eb;
+  }
+  
+  .dark {
+    --bg-main: #0f1115;
+    --bg-sidebar: #13151a;
+    --bg-surface: #1a1d24;
+    --text-primary: #f3f4f6;
+    --text-secondary: #9ca3af;
+    --border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    @apply font-sans antialiased;
+  }
+}
+
+@layer utilities {
+  .glass-panel {
+    @apply bg-surface/70 backdrop-blur-md border border-white/10 shadow-xl;
+  }
+}

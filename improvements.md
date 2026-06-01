@@ -1,0 +1,4 @@
+Once the user submits a prompt, Lens classifies it (low / medium / high) before the first token streams. The classifier will sometimes be wrong, so the UI shows the inference as a correctable pill — not a verdict.
+The popover offers the three intensity levels with a hint about what each unlocks. The user is the authority; Lens is the assistant. Changing the stakes does not regenerate the response — it just changes which flags are surfaced.
+High-stakes responses arrive with the polish banner already visible and the Lens panel auto-expanded. This is the segment's most important moment — when polished output starts to do its work on perception, and Lens has to name the bias before the user is captured by it.
+The amber banner sits above the response, not inside it. It does the one thing no other AI product is willing to do: contradict its own confident output. "Looks more certain than it is" is the single sentence that breaks the 42% polish bias on this segment.
